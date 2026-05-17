@@ -1,0 +1,64 @@
+﻿Prezentare Sistem de Calcul Distribuit
+
+
+Buna ziua! Numele meu este Minculescu Ovidiu si astazi va voi prezenta sistemul meu de calcul distribuit. 
+SLIDE 1:
+Sistemele de calcul distribuit reprezinta o retea de calculatoare independente care comunica si colaboreaza pentru a atinge un scop comun. Pentru utilizatorul final, aceasta retea pare a fi un singur calculator.
+De ce se folosesc? Se folosesc pentru Scalabilitate, pentru ca e mai usor si mai ieftin sa adaugam un server decat sa inlocuim cu altul mai performant, si pentru Redundanta, daca am avea un singur supercomputer si acesta cade tot sistemul ar cadea, asa intr-un sistem distribuit, daca un nod cade sarcinile sunt preluate de celelalte noduri iar sistemul continua sa functioneze.
+Unde se folosesc? Cam orice serviciu major de pe internet pe asta se bazeaza. De la companii ca Netflix, Google, Facebook, care au mii de servere pentru gestionarea fluxurilor video si stocare de fisiere la Inteligenta artificiala si Machine Learning care necesita putere imensa de calcul.
+
+
+SLIDE 3:
+        Pe slideul acesta avem cele mai importante intrebari referitoare la principalele probleme cand vine vorba de un sistem de calcul distribuit. Ele sunt despre limitarile serverelor locale, costul cloud ului si fiabilitate. Raspunsurile le vom vedea pe parcurs, ele fiind si obiectivul lucrarii mele. 
+
+
+
+
+SLIDE 4:
+        Cum functioneaza proiectul meu. Pentru a demonstra calculul paralel incepem prin a genera pachete cu un scrip in python care cauta si aduna numere prime. Pentru a nu avea probleme cu latenta, Dispecerul foloseste Redis Pipelining, impachetand toate sarcinile si injectandu-le pe banda principala printr-o singura conexiune Tailscale. Tot aici anuntam si cate pachete trebuie asteptate. 
+        Ca baza de date folosim Redis care se imparte in 2, intr o banda de asteptare si una de lucru, pentru fiabilitate in caz ca un muncitor nu reuseste sa termine de procesat un pachet
+        Muncitorii sunt containere Docker independente, orchestrate prin Kubernetes. Ei incep sa traga din Redis pachete, si cum am zis, pachetul este mutat din banda de asteptare in cea de lucru si nu este sters pana cand muncitorul nu da rezultatul final
+        Colectorul centralizeaza toate rezultatele si genereaza raportul final ce demonstreaza  distribuirea perfecta a muncii.
+
+
+
+
+
+
+
+
+
+
+
+
+SLIDE 5:
+        Pana la mecanismele avansate, proiectul meu nu este doar software, ci o arhitectura de la cap la coada. El este bazat pe o arhitectura locala, pe vechiul meu calculator pe care ruleaza proxmox, care este un sistem de operare pentru managementul masinilor virtuale, si cu care am creat 2 masini virtuale. Tot aici am implementat un cluster K3s, o versiune de Kubernetes ultra-eficienta. Asta inseamna ca muncitorii locali ruleaza ca pod-uri Docker putand fi reporniti sau scalati local. Pentru ca serverul local sa poata comunica cu cloud-ul sau cu laptopul meu, am configurat o retea privata virtuala folosind Tailscale.
+
+
+Acum ca am inteles cum functioneaza si pe ce ruleaza proiectul meu putem sa raspunem si la intrebarile de la inceput.
+SLIDE 6:
+        Cloudbursting. Pentru a nu gatui serverul local si pentru o mai buna experienta a utilizatorului final am creat un serviciu(daemon) care monitorizeaza continuu banda de productie la fiecare 10 secunde. Daca vede mai mult de 1000 de pachete, executa comenzi Terraform pentru a crea dinamic masini virtuale in Azure. Sistemul creeaza si configureaza masinile virtuale in azure fara nicio interventie din partea mea. Masinile din cloud, odata pornite, nu se opresc pana cand nu termina de procesat pachetele pentru a preveni diferite probleme cu latenta, pierderea pachetelor cat si asteptarea pentru pornirea si oprirea repetata a masinilor in Azure
+
+
+Slide 7:
+        Pentru ultima intrebare si poate cea mai importanta, ce facem daca muncitorii de pe serverul meu local se opresc brusc in timpul procesarii pachetelor?.
+        Pentru a asigura integritatea pachetelor am implementat un sistem de auto-vindecare. In timpul testelor am distrus intentionat containerele locale in timp ce procesau date. Pachetele au ramas blocate ca <Zombie> pe banda de lucru. Recuperatorul le-a detectat si le-a reinjectat automat in circuit, garantand zero pierderi.
+SLIDE 8:
+Pentru a dovedi eficiența, am rulat un benchmark cu 10000 de pachete. Dacă aș fi rulat calculul doar pe laptopul meu, ar fi durat peste 24 de minute. Utilizând clusterul local Proxmox, am redus timpul, dar arhitectura hibridă a fost cea care a strălucit: chemând Azure-ul în ajutor, sistemul a terminat totul în doar 10 minute, oferind o viteză de peste 2 ori mai mare. 
+
+
+Slide 9:
+        Pentru viitor vreau sa inlocuiesc terminalul cu monitorizare profesionala integrand Prometheus pentru extragerea metricilor si Grafana pentru vizualizare
+        Vreau sa contruiesc o interfata web dedicata unde utilizatorul va putea lansa simplu pachete
+        Pentru a testa si demonstra functionalitatea am folosit algoritmi matematci. In continuare vreau sa inlocuiesc asta cu sarcini reale precum procesare video. Arhitectura este deja pregatita.
+        Si nu in ultimul rand, singura problema acum reprezinta single point of failure, daca pica curentul cad si baza de date si recuperatorul asa ca as putea sa le mut in cloud permanent.
+
+
+
+
+
+
+
+
+Slide 10:
+        Proiectul meu este un sistem de calcul distribuit hibrid, conceput pentru a rezolva problemele enuntate anterior. Sistemul utilizeaza la capacitate maxima serverul fizic gratuit, iar atunci cand volumul de date depaseste capacitatea locala, se extinde complet automat si elastic in cloud ul public, in Azure, retragandu-se imediat ce munca este finalizata
